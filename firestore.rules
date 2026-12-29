@@ -1,0 +1,217 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAuthorizedOwner() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && 'email' in request.auth.token
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'ftrsolucoesemtecnologia@gmail.com';
+    }
+
+    function isValidPortalSettings(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'companyName',
+          'tagline',
+          'presentationLead',
+          'logoSize',
+          'theme',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'companyName',
+          'tagline',
+          'presentationLead',
+          'logoSize',
+          'theme',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.companyName is string
+        && data.companyName.size() >= 1
+        && data.companyName.size() <= 120
+        && data.tagline is string
+        && data.tagline.size() <= 160
+        && data.presentationLead is string
+        && data.presentationLead.size() <= 300
+        && data.logoSize in ['compact', 'medium', 'large', 'xlarge']
+        && data.theme in ['dark', 'light']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProductSystem(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'name',
+          'segment',
+          'description',
+          'url',
+          'previewMode',
+          'mockupVariant',
+          'isPinned',
+          'sortOrder',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'name',
+          'segment',
+          'description',
+          'url',
+          'previewMode',
+          'mockupVariant',
+          'isPinned',
+          'sortOrder',
+          'previewSeed',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 120
+        && data.segment is string
+        && data.segment.size() <= 100
+        && data.description is string
+        && data.description.size() <= 320
+        && data.url is string
+        && data.url.size() <= 500
+        && data.previewMode in ['auto', 'iframe', 'upload', 'mockup']
+        && data.mockupVariant in ['split-dark', 'slate-grid', 'clean-light']
+        && data.isPinned is bool
+        && data.sortOrder is number
+        && data.sortOrder >= 0
+        && data.sortOrder <= 1000
+        && (!('previewSeed' in data) || (data.previewSeed is number && data.previewSeed >= 0))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isPortalOwner(portalId) {
+      return exists(/databases/$(database)/documents/portals/$(portalId))
+        && get(/databases/$(database)/documents/portals/$(portalId)).data.ownerId == request.auth.uid;
+    }
+
+    match /portals/{portalId} {
+      allow get: if isAuthorizedOwner()
+        && isValidId(portalId)
+        && (resource == null || existing().ownerId == request.auth.uid);
+
+      allow list: if isAuthorizedOwner()
+        && existing().ownerId == request.auth.uid;
+
+      allow create: if isAuthorizedOwner()
+        && isValidId(portalId)
+        && isValidPortalSettings(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAuthorizedOwner()
+        && isValidId(portalId)
+        && isValidPortalSettings(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'companyName',
+          'tagline',
+          'presentationLead',
+          'logoSize',
+          'theme',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAuthorizedOwner()
+        && isValidId(portalId)
+        && existing().ownerId == request.auth.uid;
+
+      match /systems/{systemId} {
+        allow get: if isAuthorizedOwner()
+          && isValidId(portalId)
+          && isValidId(systemId)
+          && (resource == null || existing().ownerId == request.auth.uid)
+          && isPortalOwner(portalId);
+
+        allow list: if isAuthorizedOwner()
+          && existing().ownerId == request.auth.uid
+          && isPortalOwner(portalId);
+
+        allow create: if isAuthorizedOwner()
+          && isValidId(portalId)
+          && isValidId(systemId)
+          && isValidProductSystem(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isPortalOwner(portalId);
+
+        allow update: if isAuthorizedOwner()
+          && isValidId(portalId)
+          && isValidId(systemId)
+          && isValidProductSystem(incoming())
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name',
+            'segment',
+            'description',
+            'url',
+            'previewMode',
+            'mockupVariant',
+            'isPinned',
+            'sortOrder',
+            'previewSeed',
+            'updatedAt'
+          ])
+          && isPortalOwner(portalId);
+
+        allow delete: if isAuthorizedOwner()
+          && isValidId(portalId)
+          && isValidId(systemId)
+          && existing().ownerId == request.auth.uid
+          && isPortalOwner(portalId);
+      }
+    }
+  }
+}

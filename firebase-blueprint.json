@@ -1,0 +1,154 @@
+{
+  "entities": {
+    "PortalSettings": {
+      "title": "PortalSettings",
+      "description": "Configuração principal do painel da FTR Tecnologia.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID do usuário autorizado proprietário do painel.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "companyName": {
+          "type": "string",
+          "description": "Nome principal exibido no topo do painel.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "tagline": {
+          "type": "string",
+          "description": "Subtítulo exibido logo abaixo do nome da empresa.",
+          "maxLength": 160
+        },
+        "presentationLead": {
+          "type": "string",
+          "description": "Texto opcional de apresentação.",
+          "maxLength": 300
+        },
+        "logoSize": {
+          "type": "string",
+          "description": "Escala de exibição da logomarca no topo.",
+          "enum": ["compact", "medium", "large", "xlarge"]
+        },
+        "theme": {
+          "type": "string",
+          "description": "Tema visual do painel.",
+          "enum": ["dark", "light"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Data de criação definida pelo servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Data da última atualização definida pelo servidor."
+        }
+      },
+      "required": [
+        "ownerId",
+        "companyName",
+        "tagline",
+        "presentationLead",
+        "logoSize",
+        "theme",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProductSystem": {
+      "title": "ProductSystem",
+      "description": "Sistema ou solução exibida no painel de apresentação.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID do usuário autorizado proprietário do registro.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Nome do produto ou sistema.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "segment": {
+          "type": "string",
+          "description": "Segmento ou área de atuação do sistema.",
+          "maxLength": 100
+        },
+        "description": {
+          "type": "string",
+          "description": "Descrição curta exibida no card.",
+          "maxLength": 320
+        },
+        "url": {
+          "type": "string",
+          "description": "Endereço da tela de login do sistema.",
+          "maxLength": 500
+        },
+        "previewMode": {
+          "type": "string",
+          "description": "Modo de exibição da miniatura de login.",
+          "enum": ["auto", "iframe", "upload", "mockup"]
+        },
+        "mockupVariant": {
+          "type": "string",
+          "description": "Estilo visual reserva da miniatura de login.",
+          "enum": ["split-dark", "slate-grid", "clean-light"]
+        },
+        "isPinned": {
+          "type": "boolean",
+          "description": "Indica se o sistema é um dos produtos principais fixos."
+        },
+        "sortOrder": {
+          "type": "number",
+          "description": "Ordem de exibição do card no painel."
+        },
+        "previewSeed": {
+          "type": "number",
+          "description": "Semente opcional para atualização da miniatura automática."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Data de criação definida pelo servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Data da última atualização definida pelo servidor."
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "segment",
+        "description",
+        "url",
+        "previewMode",
+        "mockupVariant",
+        "isPinned",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/portals/{portalId}": {
+      "schema": { "$ref": "#/entities/PortalSettings" },
+      "description": "Documento principal de configurações do painel FTR Tecnologia."
+    },
+    "/portals/{portalId}/systems/{systemId}": {
+      "schema": { "$ref": "#/entities/ProductSystem" },
+      "description": "Subcoleção com os sistemas exibidos nos cards do painel."
+    }
+  }
+}
