@@ -2,6 +2,11 @@ import { MockupVariant, PortalConfig, ProductSystem } from '../types/portal';
 
 export const STORAGE_KEY = 'ftr-tecnologia-portal-v1';
 
+// Default initial admin credentials for unlocking Configurações (can be changed inside Configurações → Acesso)
+export const DEFAULT_ADMIN_USERNAME = 'admin';
+export const DEFAULT_ADMIN_PASSWORD_HASH =
+  '240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9'; // SHA-256 of initial default password
+
 export const DEFAULT_CONFIG: PortalConfig = {
   companyName: 'FTR Tecnologia',
   tagline: 'Soluções em tecnologia',
@@ -9,6 +14,10 @@ export const DEFAULT_CONFIG: PortalConfig = {
   logoDataUrl: undefined,
   logoSize: 'large',
   theme: 'dark',
+  contactEmail: 'ftrsolucoesemtecnologia@gmail.com',
+  contactWhatsapp: '',
+  adminCredentials: undefined,
+  demoRequests: [],
   systems: [
     {
       id: 'sistema-01',
@@ -51,6 +60,29 @@ export const MOCKUP_VARIANTS: { value: MockupVariant; label: string }[] = [
   { value: 'slate-grid', label: 'Painel executivo' },
   { value: 'clean-light', label: 'Claro minimalista' },
 ];
+
+export async function sha256Hex(input: string): Promise<string> {
+  const encoded = new TextEncoder().encode(input);
+  const digest = await crypto.subtle.digest('SHA-256', encoded);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+export async function verifyAdminCredentials(
+  username: string,
+  password: string,
+  config: PortalConfig
+): Promise<boolean> {
+  const expectedUser = (config.adminCredentials?.username || DEFAULT_ADMIN_USERNAME)
+    .trim()
+    .toLowerCase();
+  const expectedHash =
+    config.adminCredentials?.passwordHash || DEFAULT_ADMIN_PASSWORD_HASH;
+  const suppliedUser = username.trim().toLowerCase();
+  const suppliedHash = await sha256Hex(password);
+  return suppliedUser === expectedUser && suppliedHash === expectedHash;
+}
 
 /**
  * Normalizes a user-provided URL and ensures only http/https schemes are accepted.
@@ -133,6 +165,17 @@ export function loadPortalConfig(): PortalConfig {
           }))
       : DEFAULT_CONFIG.systems;
 
+    const demoRequests = Array.isArray(parsed.demoRequests)
+      ? parsed.demoRequests.slice(0, 100)
+      : [];
+
+    const adminCredentials =
+      parsed.adminCredentials &&
+      typeof parsed.adminCredentials.username === 'string' &&
+      typeof parsed.adminCredentials.passwordHash === 'string'
+        ? parsed.adminCredentials
+        : undefined;
+
     return {
       companyName:
         typeof parsed.companyName === 'string' && parsed.companyName.trim()
@@ -140,10 +183,7 @@ export function loadPortalConfig(): PortalConfig {
           : DEFAULT_CONFIG.companyName,
       tagline:
         typeof parsed.tagline === 'string' ? parsed.tagline : DEFAULT_CONFIG.tagline,
-      presentationLead:
-        typeof parsed.presentationLead === 'string'
-          ? parsed.presentationLead
-          : DEFAULT_CONFIG.presentationLead,
+      presentationLead: '',
       logoDataUrl:
         typeof parsed.logoDataUrl === 'string' ? parsed.logoDataUrl : undefined,
       logoSize:
@@ -154,6 +194,14 @@ export function loadPortalConfig(): PortalConfig {
           ? parsed.logoSize
           : 'large',
       theme: parsed.theme === 'light' ? 'light' : 'dark',
+      contactEmail:
+        typeof parsed.contactEmail === 'string' && parsed.contactEmail.trim()
+          ? parsed.contactEmail
+          : DEFAULT_CONFIG.contactEmail,
+      contactWhatsapp:
+        typeof parsed.contactWhatsapp === 'string' ? parsed.contactWhatsapp : '',
+      adminCredentials,
+      demoRequests,
       systems: systems.length > 0 ? systems : DEFAULT_CONFIG.systems,
     };
   } catch {

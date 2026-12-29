@@ -7,6 +7,7 @@ interface SystemPreviewProps {
   system: ProductSystem;
   companyName: string;
   expanded?: boolean;
+  fill?: boolean;
 }
 
 function LoginUiMockup({
@@ -202,6 +203,7 @@ export function SystemPreview({
   system,
   companyName,
   expanded = false,
+  fill = false,
 }: SystemPreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.32);
@@ -240,7 +242,7 @@ export function SystemPreview({
   return (
     <div className="flex flex-col w-full h-full overflow-hidden rounded-t-[15px] bg-[#0B111E]">
       {/* Subtle browser chrome header */}
-      <div className="h-8 px-3.5 flex items-center justify-between gap-2 bg-slate-100 dark:bg-[#0E1422] border-b border-slate-200 dark:border-white/[0.08] shrink-0">
+      <div className="h-7 px-3 flex items-center justify-between gap-2 bg-slate-100 dark:bg-[#0E1422] border-b border-slate-200 dark:border-white/[0.08] shrink-0">
         <div className="flex items-center gap-1.5 shrink-0" aria-hidden="true">
           <span className="w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-600" />
           <span className="w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-600" />
@@ -254,7 +256,7 @@ export function SystemPreview({
             <Globe className="w-2.5 h-2.5 text-slate-400 shrink-0" aria-hidden="true" />
           )}
           <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400 truncate">
-            {displayHost || 'Adicione o link em Configurações'}
+            {displayHost || system.name}
           </span>
         </div>
 
@@ -265,7 +267,11 @@ export function SystemPreview({
       <div
         ref={containerRef}
         className={`relative w-full overflow-hidden bg-slate-900 ${
-          expanded ? 'aspect-[16/10]' : 'aspect-[4/3]'
+          expanded
+            ? 'aspect-[16/10]'
+            : fill
+              ? 'flex-1 min-h-0 h-full'
+              : 'aspect-[16/10]'
         }`}
       >
         {showUploaded && system.customImageUrl ? (

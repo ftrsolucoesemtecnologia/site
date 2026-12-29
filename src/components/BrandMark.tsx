@@ -6,14 +6,22 @@ interface BrandMarkProps {
   companyName: string;
   size?: LogoSize;
   fitContainer?: boolean;
+  inlineHero?: boolean;
   className?: string;
 }
 
 const SIZE_CLASSES: Record<LogoSize, string> = {
   compact: 'h-16 w-16 sm:h-20 sm:w-20',
-  medium: 'h-24 w-24 sm:h-28 sm:w-28',
-  large: 'h-28 w-28 sm:h-36 sm:w-36',
-  xlarge: 'h-36 w-36 sm:h-44 sm:w-44',
+  medium: 'h-20 w-20 sm:h-24 sm:w-24',
+  large: 'h-24 w-24 sm:h-28 sm:w-28',
+  xlarge: 'h-28 w-28 sm:h-32 sm:w-32',
+};
+
+const INLINE_HERO_UPLOADED_CLASSES: Record<LogoSize, string> = {
+  compact: 'h-16 sm:h-20 max-w-[240px]',
+  medium: 'h-20 sm:h-24 max-w-[320px]',
+  large: 'h-24 sm:h-28 xl:h-32 max-w-[380px]',
+  xlarge: 'h-28 sm:h-32 xl:h-36 max-w-[440px]',
 };
 
 const UPLOADED_HEIGHT_CLASSES: Record<LogoSize, string> = {
@@ -28,6 +36,7 @@ export function BrandMark({
   companyName,
   size = 'large',
   fitContainer = false,
+  inlineHero = false,
   className = '',
 }: BrandMarkProps) {
   const [imgFailed, setImgFailed] = useState(false);
@@ -47,7 +56,9 @@ export function BrandMark({
           className={
             fitContainer
               ? 'max-h-40 w-auto max-w-full object-contain rounded-xl drop-shadow-[0_10px_28px_rgba(37,99,235,0.28)]'
-              : `${UPLOADED_HEIGHT_CLASSES[size]} w-auto object-contain rounded-xl drop-shadow-[0_14px_38px_rgba(37,99,235,0.34)]`
+              : inlineHero
+                ? `${INLINE_HERO_UPLOADED_CLASSES[size]} w-auto object-contain rounded-xl drop-shadow-[0_10px_30px_rgba(37,99,235,0.34)]`
+                : `${UPLOADED_HEIGHT_CLASSES[size]} w-auto object-contain rounded-xl drop-shadow-[0_14px_38px_rgba(37,99,235,0.34)]`
           }
         />
       </div>
@@ -56,7 +67,7 @@ export function BrandMark({
 
   return (
     <div
-      className={`relative flex items-center justify-center rounded-3xl bg-[#0D1320] dark:bg-[#0E1525] border border-slate-200/80 dark:border-white/15 shadow-[0_18px_46px_-18px_rgba(37,99,235,0.45)] ${
+      className={`relative flex items-center justify-center rounded-2xl bg-[#0D1320] dark:bg-[#0E1525] border border-slate-200/80 dark:border-white/15 shadow-[0_16px_42px_-16px_rgba(37,99,235,0.45)] shrink-0 ${
         fitContainer ? 'h-28 w-28' : SIZE_CLASSES[size]
       } ${className}`}
       aria-label={`Logomarca ${companyName}`}

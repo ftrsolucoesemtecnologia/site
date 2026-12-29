@@ -56,7 +56,10 @@ interface RemoteSystemDoc {
 }
 
 export interface RemotePortalSnapshot {
-  config: Omit<PortalConfig, 'logoDataUrl' | 'systems'>;
+  config: Pick<
+    PortalConfig,
+    'companyName' | 'tagline' | 'presentationLead' | 'logoSize' | 'theme'
+  >;
   systems: ProductSystem[];
   createdAtMap: Record<string, Timestamp>;
   portalCreatedAt?: Timestamp;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -6,7 +6,9 @@ import {
   ChevronUp,
   Download,
   ImagePlus,
-  LogOut,
+  Lock,
+  Mail,
+  MessageCircle,
   Moon,
   Pin,
   Plus,
@@ -26,10 +28,12 @@ import {
   SettingsTab,
 } from '../types/portal';
 import {
+  DEFAULT_ADMIN_USERNAME,
   MOCKUP_VARIANTS,
   compressImageFile,
   downloadConfigJson,
   normalizeUrl,
+  sha256Hex,
 } from '../data/defaults';
 import { BrandMark } from './BrandMark';
 
@@ -44,7 +48,7 @@ interface SettingsDrawerProps {
   onAddSystem: () => string;
   onResetDefaults: () => void;
   onImportConfig: (imported: PortalConfig) => void;
-  onSignOut: () => void;
+  onLockAdmin: () => void;
 }
 
 const PREVIEW_MODE_OPTIONS: { value: PreviewMode; label: string }[] = [
@@ -61,6 +65,15 @@ const LOGO_SIZE_OPTIONS: { value: LogoSize; label: string }[] = [
   { value: 'xlarge', label: 'Máxima' },
 ];
 
+const TABS: { id: SettingsTab; label: string }[] = [
+  { id: 'systems', label: 'Sistemas' },
+  { id: 'company', label: 'Empresa' },
+  { id: 'contact', label: 'Contato' },
+  { id: 'leads', label: 'Pedidos' },
+  { id: 'access', label: 'Acesso' },
+  { id: 'export', label: 'Backup' },
+];
+
 export function SettingsDrawer({
   isOpen,
   initialTab,
@@ -72,13 +85,17 @@ export function SettingsDrawer({
   onAddSystem,
   onResetDefaults,
   onImportConfig,
-  onSignOut,
+  onLockAdmin,
 }: SettingsDrawerProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
   const [expandedId, setExpandedId] = useState<string | null>(initialSystemId);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [newUsername, setNewUsername] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+
   const logoInputRef = useRef<HTMLInputElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
   const systemUploadRefs = useRef<Record<string, HTMLInputElement | null>>({});
@@ -90,6 +107,9 @@ export function SettingsDrawer({
       setConfirmDeleteId(null);
       setConfirmReset(false);
       setStatusMessage(null);
+      setNewUsername(config.adminCredentials?.username || DEFAULT_ADMIN_USERNAME);
+      setNewPassword('');
+      setConfirmPassword('');
     }
   }, [isOpen, initialTab, initialSystemId]);
 
@@ -141,14 +161,14 @@ export function SettingsDrawer({
       };
     });
     setConfirmDeleteId(null);
-    showNotice('Sistema removido do painel.');
+    showNotice('Sistema removido.');
   };
 
   const handleAdd = () => {
     const newId = onAddSystem();
     setActiveTab('systems');
     setExpandedId(newId);
-    showNotice('Novo sistema adicionado. Preencha o nome e o link.');
+    showNotice('Novo sistema adicionado.');
   };
 
   const handleLogoUpload = async (file?: File) => {
@@ -170,9 +190,9 @@ export function SettingsDrawer({
         customImageUrl: dataUrl,
         previewMode: 'upload',
       });
-      showNotice('Miniatura enviada com sucesso.');
+      showNotice('Miniatura enviada.');
     } catch {
-      showNotice('Erro ao processar a imagem enviada.');
+      showNotice('Erro ao processar a imagem.');
     }
   };
 
@@ -183,16 +203,46 @@ export function SettingsDrawer({
       try {
         const parsed = JSON.parse(String(reader.result)) as PortalConfig;
         if (!parsed || !Array.isArray(parsed.systems) || parsed.systems.length === 0) {
-          showNotice('Arquivo JSON inválido ou sem sistemas.');
+          showNotice('Arquivo JSON inválido.');
           return;
         }
-        onImportConfig(parsed);
-        showNotice('Configuração importada com sucesso.');
+        onImportConfig({
+          ...parsed,
+          contactEmail: parsed.contactEmail || 'ftrsolucoesemtecnologia@gmail.com',
+          contactWhatsapp: parsed.contactWhatsapp || '',
+          demoRequests: Array.isArray(parsed.demoRequests) ? parsed.demoRequests : [],
+        });
+        showNotice('Configuração importada.');
       } catch {
         showNotice('Não foi possível ler o arquivo JSON.');
       }
     };
     reader.readAsText(file);
+  };
+
+  const handleUpdateCredentials = async (e: FormEvent) => {
+    e.preventDefault();
+    const cleanedUser = newUsername.trim();
+    if (!cleanedUser) {
+      showNotice('Informe um nome de usuário.');
+      return;
+    }
+    if (newPassword.length < 4) {
+      showNotice('A senha precisa ter pelo menos 4 caracteres.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      showNotice('As senhas não coincidem.');
+      return;
+    }
+    const passwordHash = await sha256Hex(newPassword);
+    onChange((prev) => ({
+      ...prev,
+      adminCredentials: { username: cleanedUser, passwordHash },
+    }));
+    setNewPassword('');
+    setConfirmPassword('');
+    showNotice('Usuário e senha atualizados.');
   };
 
   return (
@@ -204,7 +254,7 @@ export function SettingsDrawer({
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-[540px] h-full bg-white dark:bg-[#0D1320] border-l border-slate-200 dark:border-white/10 shadow-2xl flex flex-col"
+        className="relative w-full max-w-[560px] h-full bg-white dark:bg-[#0D1320] border-l border-slate-200 dark:border-white/10 shadow-2xl flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Drawer Header */}
@@ -226,20 +276,14 @@ export function SettingsDrawer({
         </div>
 
         {/* Segmented Navigation Tabs */}
-        <div className="px-6 pt-4 pb-3 border-b border-slate-200 dark:border-white/[0.08] shrink-0">
-          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#080C15] border border-slate-200/70 dark:border-white/[0.06]">
-            {(
-              [
-                { id: 'systems', label: 'Sistemas' },
-                { id: 'company', label: 'Empresa' },
-                { id: 'export', label: 'Backup' },
-              ] as { id: SettingsTab; label: string }[]
-            ).map((tab) => (
+        <div className="px-6 pt-3 pb-3 border-b border-slate-200 dark:border-white/[0.08] shrink-0">
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#080C15] border border-slate-200/70 dark:border-white/[0.06]">
+            {TABS.map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`py-2 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                className={`py-2 px-2 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   activeTab === tab.id
                     ? 'bg-white dark:bg-[#172136] text-slate-900 dark:text-white shadow-sm'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -273,7 +317,7 @@ export function SettingsDrawer({
               <div className="flex items-center justify-between gap-3">
                 <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                   {config.systems.length}{' '}
-                  {config.systems.length === 1 ? 'sistema' : 'sistemas'} cadastrados
+                  {config.systems.length === 1 ? 'sistema' : 'sistemas'}
                 </div>
                 <button
                   type="button"
@@ -318,15 +362,9 @@ export function SettingsDrawer({
                         </div>
 
                         {isExpanded ? (
-                          <ChevronUp
-                            className="w-4 h-4 text-slate-400 shrink-0"
-                            aria-hidden="true"
-                          />
+                          <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
                         ) : (
-                          <ChevronDown
-                            className="w-4 h-4 text-slate-400 shrink-0"
-                            aria-hidden="true"
-                          />
+                          <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
                         )}
                       </button>
 
@@ -343,8 +381,7 @@ export function SettingsDrawer({
                                 onChange={(e) =>
                                   updateSystem(sys.id, { name: e.target.value })
                                 }
-                                placeholder="Ex.: Sistema de Gestão"
-                                className="w-full px-3 py-2 rounded-lg text-sm bg-white dark:bg-[#090D16] border border-slate-300 dark:border-white/15 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                                className="w-full px-3 py-2 rounded-lg text-sm bg-white dark:bg-[#090D16] border border-slate-300 dark:border-white/15 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
                               />
                             </label>
 
@@ -358,15 +395,14 @@ export function SettingsDrawer({
                                 onChange={(e) =>
                                   updateSystem(sys.id, { segment: e.target.value })
                                 }
-                                placeholder="Ex.: Gestão Empresarial"
-                                className="w-full px-3 py-2 rounded-lg text-sm bg-white dark:bg-[#090D16] border border-slate-300 dark:border-white/15 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                                className="w-full px-3 py-2 rounded-lg text-sm bg-white dark:bg-[#090D16] border border-slate-300 dark:border-white/15 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
                               />
                             </label>
                           </div>
 
                           <label className="block space-y-1.5">
                             <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                              Link do sistema (tela de login)
+                              Link do sistema
                             </span>
                             <input
                               type="url"
@@ -379,7 +415,7 @@ export function SettingsDrawer({
                             />
                             {sys.url.trim() && !normalized && (
                               <span className="block text-[11px] text-rose-500">
-                                Informe um endereço válido (ex.: https://sistema.com.br).
+                                Informe um endereço válido.
                               </span>
                             )}
                           </label>
@@ -394,14 +430,13 @@ export function SettingsDrawer({
                               onChange={(e) =>
                                 updateSystem(sys.id, { description: e.target.value })
                               }
-                              placeholder="Resumo rápido do que este sistema faz."
-                              className="w-full px-3 py-2 rounded-lg text-sm bg-white dark:bg-[#090D16] border border-slate-300 dark:border-white/15 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2563EB] resize-none"
+                              className="w-full px-3 py-2 rounded-lg text-sm bg-white dark:bg-[#090D16] border border-slate-300 dark:border-white/15 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#2563EB] resize-none"
                             />
                           </label>
 
                           <div className="space-y-2">
                             <span className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                              Miniatura da tela de login
+                              Miniatura
                             </span>
                             <div className="grid grid-cols-2 gap-1.5">
                               {PREVIEW_MODE_OPTIONS.map((opt) => (
@@ -432,7 +467,7 @@ export function SettingsDrawer({
                               accept="image/png,image/jpeg,image/webp"
                               className="hidden"
                               onChange={(e) => {
-                                handleSystemImageUpload(sys.id, e.target.files?.[0]);
+                                void handleSystemImageUpload(sys.id, e.target.files?.[0]);
                                 e.target.value = '';
                               }}
                             />
@@ -443,9 +478,7 @@ export function SettingsDrawer({
                             >
                               <ImagePlus className="w-3.5 h-3.5" aria-hidden="true" />
                               <span>
-                                {sys.customImageUrl
-                                  ? 'Trocar print de login'
-                                  : 'Enviar print de login'}
+                                {sys.customImageUrl ? 'Trocar print' : 'Enviar print'}
                               </span>
                             </button>
 
@@ -473,14 +506,14 @@ export function SettingsDrawer({
                                 }
                                 className="text-xs font-medium text-rose-600 dark:text-rose-400 hover:underline cursor-pointer px-2 py-1"
                               >
-                                Remover imagem
+                                Remover
                               </button>
                             )}
                           </div>
 
                           <label className="block space-y-1.5">
                             <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                              Estilo do modelo reserva
+                              Modelo reserva
                             </span>
                             <select
                               value={sys.mockupVariant}
@@ -499,7 +532,6 @@ export function SettingsDrawer({
                             </select>
                           </label>
 
-                          {/* Item Controls Footer */}
                           <div className="pt-3 border-t border-slate-200/80 dark:border-white/[0.07] flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-1.5">
                               <button
@@ -576,7 +608,6 @@ export function SettingsDrawer({
 
           {activeTab === 'company' && (
             <div className="space-y-6">
-              {/* Logomarca upload */}
               <div className="space-y-3">
                 <span className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
                   Logomarca
@@ -593,7 +624,7 @@ export function SettingsDrawer({
                     accept="image/png,image/jpeg,image/webp,image/svg+xml"
                     className="hidden"
                     onChange={(e) => {
-                      handleLogoUpload(e.target.files?.[0]);
+                      void handleLogoUpload(e.target.files?.[0]);
                       e.target.value = '';
                     }}
                   />
@@ -709,6 +740,183 @@ export function SettingsDrawer({
             </div>
           )}
 
+          {activeTab === 'contact' && (
+            <div className="space-y-5">
+              <label className="block space-y-1.5">
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  WhatsApp para receber demonstrações (com DDI e DDD)
+                </span>
+                <input
+                  type="tel"
+                  value={config.contactWhatsapp}
+                  onChange={(e) =>
+                    onChange((prev) => ({ ...prev, contactWhatsapp: e.target.value }))
+                  }
+                  placeholder="Ex.: 5511999999999"
+                  className="w-full px-3.5 py-2.5 rounded-lg font-mono text-sm bg-white dark:bg-[#090D16] border border-slate-300 dark:border-white/15 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                />
+              </label>
+
+              <label className="block space-y-1.5">
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  E-mail para receber demonstrações
+                </span>
+                <input
+                  type="email"
+                  value={config.contactEmail}
+                  onChange={(e) =>
+                    onChange((prev) => ({ ...prev, contactEmail: e.target.value }))
+                  }
+                  placeholder="ftrsolucoesemtecnologia@gmail.com"
+                  className="w-full px-3.5 py-2.5 rounded-lg text-sm bg-white dark:bg-[#090D16] border border-slate-300 dark:border-white/15 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                />
+              </label>
+            </div>
+          )}
+
+          {activeTab === 'leads' && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                  {config.demoRequests.length}{' '}
+                  {config.demoRequests.length === 1 ? 'solicitação' : 'solicitações'}
+                </span>
+                {config.demoRequests.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onChange((prev) => ({ ...prev, demoRequests: [] }));
+                      showNotice('Lista limpa.');
+                    }}
+                    className="text-xs font-medium text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+                  >
+                    Limpar lista
+                  </button>
+                )}
+              </div>
+
+              {config.demoRequests.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-slate-300 dark:border-white/15 p-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                  Nenhuma solicitação registrada ainda.
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {config.demoRequests.map((req) => {
+                    const phoneDigits = req.phone.replace(/\D/g, '');
+                    return (
+                      <div
+                        key={req.id}
+                        className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-[#11192B] p-4 space-y-2"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="font-display font-bold text-sm text-slate-900 dark:text-white truncate">
+                              {req.name}
+                            </div>
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                              {[req.company, req.systemInterest]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </div>
+                          </div>
+                          <span className="font-mono text-[10px] text-slate-400 shrink-0 tabular-nums">
+                            {new Date(req.createdAt).toLocaleDateString('pt-BR')}
+                          </span>
+                        </div>
+
+                        <div className="text-xs text-slate-600 dark:text-slate-300 space-y-0.5">
+                          <div>{req.phone}</div>
+                          {req.email && <div>{req.email}</div>}
+                          <div>Horário: {req.preferredTime}</div>
+                          {req.notes && (
+                            <div className="text-slate-500 dark:text-slate-400 pt-1">
+                              {req.notes}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-2 pt-1">
+                          {phoneDigits && (
+                            <a
+                              href={`https://wa.me/${phoneDigits}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"
+                            >
+                              <MessageCircle className="w-3 h-3" aria-hidden="true" />
+                              <span>WhatsApp</span>
+                            </a>
+                          )}
+                          {req.email && (
+                            <a
+                              href={`mailto:${req.email}`}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-slate-300 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10"
+                            >
+                              <Mail className="w-3 h-3" aria-hidden="true" />
+                              <span>E-mail</span>
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'access' && (
+            <form onSubmit={(e) => void handleUpdateCredentials(e)} className="space-y-4">
+              <label className="block space-y-1.5">
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  Usuário de administrador
+                </span>
+                <input
+                  type="text"
+                  value={newUsername}
+                  onChange={(e) => setNewUsername(e.target.value)}
+                  autoComplete="username"
+                  className="w-full px-3.5 py-2.5 rounded-lg text-sm bg-white dark:bg-[#090D16] border border-slate-300 dark:border-white/15 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                />
+              </label>
+
+              <label className="block space-y-1.5">
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  Nova senha
+                </span>
+                <input
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  autoComplete="new-password"
+                  placeholder="Mínimo 4 caracteres"
+                  className="w-full px-3.5 py-2.5 rounded-lg text-sm bg-white dark:bg-[#090D16] border border-slate-300 dark:border-white/15 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                />
+              </label>
+
+              <label className="block space-y-1.5">
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  Confirmar nova senha
+                </span>
+                <input
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  autoComplete="new-password"
+                  placeholder="Repita a nova senha"
+                  className="w-full px-3.5 py-2.5 rounded-lg text-sm bg-white dark:bg-[#090D16] border border-slate-300 dark:border-white/15 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                />
+              </label>
+
+              <button
+                type="submit"
+                className="w-full h-11 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold cursor-pointer transition-colors"
+              >
+                Salvar novo acesso
+              </button>
+            </form>
+          )}
+
           {activeTab === 'export' && (
             <div className="space-y-4">
               <div className="space-y-2.5">
@@ -763,7 +971,7 @@ export function SettingsDrawer({
                       onClick={() => {
                         onResetDefaults();
                         setConfirmReset(false);
-                        showNotice('Painel restaurado para o padrão inicial.');
+                        showNotice('Painel restaurado.');
                       }}
                       className="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer transition-colors"
                     >
@@ -798,12 +1006,12 @@ export function SettingsDrawer({
             type="button"
             onClick={() => {
               onClose();
-              onSignOut();
+              onLockAdmin();
             }}
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer transition-colors whitespace-nowrap"
           >
-            <LogOut className="w-4 h-4" aria-hidden="true" />
-            <span>Sair da conta</span>
+            <Lock className="w-4 h-4" aria-hidden="true" />
+            <span>Bloquear</span>
           </button>
 
           <button

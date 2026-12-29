@@ -19,6 +19,23 @@ export interface ProductSystem {
   previewSeed?: number;
 }
 
+export interface DemoRequest {
+  id: string;
+  name: string;
+  company: string;
+  phone: string;
+  email: string;
+  systemInterest: string;
+  preferredTime: string;
+  notes: string;
+  createdAt: string;
+}
+
+export interface AdminCredentials {
+  username: string;
+  passwordHash: string;
+}
+
 export interface PortalConfig {
   companyName: string;
   tagline: string;
@@ -26,7 +43,17 @@ export interface PortalConfig {
   logoDataUrl?: string;
   logoSize: LogoSize;
   theme: ThemeMode;
+  contactEmail: string;
+  contactWhatsapp: string;
+  adminCredentials?: AdminCredentials;
+  demoRequests: DemoRequest[];
   systems: ProductSystem[];
 }
 
-export type SettingsTab = 'company' | 'systems' | 'export';
+export type SettingsTab =
+  | 'systems'
+  | 'company'
+  | 'contact'
+  | 'leads'
+  | 'access'
+  | 'export';
