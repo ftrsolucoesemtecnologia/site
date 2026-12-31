@@ -10,6 +10,9 @@ interface SystemPreviewProps {
   fill?: boolean;
 }
 
+const IFRAME_BASE_WIDTH = 1280;
+const IFRAME_BASE_HEIGHT = 800;
+
 function LoginUiMockup({
   system,
   companyName,
@@ -22,7 +25,6 @@ function LoginUiMockup({
   if (system.mockupVariant === 'slate-grid') {
     return (
       <div className="relative w-full h-full bg-[#0C1220] text-white overflow-hidden select-none">
-        {/* Subtle technical grid */}
         <div
           className="absolute inset-0 opacity-25"
           style={{
@@ -143,7 +145,6 @@ function LoginUiMockup({
     );
   }
 
-  // Default: split-dark
   return (
     <div className="relative w-full h-full grid grid-cols-12 overflow-hidden select-none bg-white">
       <div className="col-span-5 relative bg-[#0B1221] text-white p-5 flex flex-col justify-between overflow-hidden">
@@ -210,9 +211,10 @@ export function SystemPreview({
   const [thumbStatus, setThumbStatus] = useState<'loading' | 'loaded' | 'error'>('loading');
 
   const normalizedUrl = normalizeUrl(system.url);
-  const displayHost = extractDisplayHost(system.url);
-  const thumbnailUrl = normalizedUrl
-    ? buildThumbnailUrl(normalizedUrl, system.previewSeed)
+  const previewSourceUrl = normalizeUrl(system.previewUrl?.trim() || system.url);
+  const displayHost = extractDisplayHost(system.url || system.previewUrl || '');
+  const thumbnailUrl = previewSourceUrl
+    ? buildThumbnailUrl(previewSourceUrl, system.previewSeed)
     : '';
 
   useEffect(() => {
@@ -224,23 +226,25 @@ export function SystemPreview({
     const node = containerRef.current;
     const updateScale = () => {
       const rect = node.getBoundingClientRect();
-      if (rect.width > 0) {
-        setScale(rect.width / 1280);
+      if (rect.width > 0 && rect.height > 0) {
+        setScale(
+          Math.min(rect.width / IFRAME_BASE_WIDTH, rect.height / IFRAME_BASE_HEIGHT)
+        );
       }
     };
     updateScale();
     const observer = new ResizeObserver(updateScale);
     observer.observe(node);
     return () => observer.disconnect();
-  }, [system.previewMode, normalizedUrl]);
+  }, [system.previewMode, previewSourceUrl]);
 
   const showUploaded = system.previewMode === 'upload' && Boolean(system.customImageUrl);
-  const showIframe = system.previewMode === 'iframe' && Boolean(normalizedUrl);
+  const showIframe = system.previewMode === 'iframe' && Boolean(previewSourceUrl);
   const showAutoThumb =
     system.previewMode === 'auto' && Boolean(thumbnailUrl) && thumbStatus !== 'error';
 
   return (
-    <div className="flex flex-col w-full h-full overflow-hidden rounded-t-[15px] bg-[#0B111E]">
+    <div className="flex flex-col w-full h-full overflow-hidden rounded-t-[15px] bg-slate-100 dark:bg-[#0B111E]">
       {/* Subtle browser chrome header */}
       <div className="h-7 px-3 flex items-center justify-between gap-2 bg-slate-100 dark:bg-[#0E1422] border-b border-slate-200 dark:border-white/[0.08] shrink-0">
         <div className="flex items-center gap-1.5 shrink-0" aria-hidden="true">
@@ -263,10 +267,10 @@ export function SystemPreview({
         <div className="w-8 shrink-0" aria-hidden="true" />
       </div>
 
-      {/* Preview Viewport */}
+      {/* Preview Viewport — object-contain keeps 100% of the login screen cleanly framed */}
       <div
         ref={containerRef}
-        className={`relative w-full overflow-hidden bg-slate-900 ${
+        className={`relative w-full overflow-hidden bg-white dark:bg-[#0B111E] border-b border-slate-200/70 dark:border-white/[0.06] ${
           expanded
             ? 'aspect-[16/10]'
             : fill
@@ -275,33 +279,45 @@ export function SystemPreview({
         }`}
       >
         {showUploaded && system.customImageUrl ? (
-          <img
-            src={system.customImageUrl}
-            alt={`Tela de login do ${system.name}`}
-            referrerPolicy="no-referrer"
-            className="w-full h-full object-cover object-top transition-transform duration-300 ease-settle group-hover:scale-[1.03]"
-          />
-        ) : showIframe ? (
-          <div className="relative w-full h-full bg-white overflow-hidden">
-            <iframe
-              src={normalizedUrl}
-              title={`Prévia de login — ${system.name}`}
-              loading="lazy"
+          <div className="w-full h-full flex items-center justify-center p-1.5 bg-slate-50 dark:bg-[#090E19]">
+            <img
+              src={system.customImageUrl}
+              alt={`Tela de login do ${system.name}`}
               referrerPolicy="no-referrer"
-              sandbox="allow-scripts allow-same-origin allow-forms"
-              className="origin-top-left border-0 pointer-events-none select-none"
-              style={{
-                width: '1280px',
-                height: '960px',
-                transform: `scale(${scale})`,
-              }}
+              className="w-full h-full object-contain object-center rounded-md transition-transform duration-300 ease-settle group-hover:scale-[1.015]"
             />
           </div>
-        ) : showAutoThumb ? (
-          <>
-            <div className="w-full h-full">
-              <LoginUiMockup system={system} companyName={companyName} />
+        ) : showIframe ? (
+          <div className="w-full h-full flex items-center justify-center p-1.5 bg-slate-50 dark:bg-[#090E19] overflow-hidden">
+            <div
+              className="relative overflow-hidden rounded-md bg-white shadow-sm"
+              style={{
+                width: `${IFRAME_BASE_WIDTH * scale}px`,
+                height: `${IFRAME_BASE_HEIGHT * scale}px`,
+              }}
+            >
+              <iframe
+                src={previewSourceUrl}
+                title={`Prévia de login — ${system.name}`}
+                loading="lazy"
+                referrerPolicy="no-referrer"
+                sandbox="allow-scripts allow-same-origin allow-forms"
+                className="origin-top-left border-0 pointer-events-none select-none"
+                style={{
+                  width: `${IFRAME_BASE_WIDTH}px`,
+                  height: `${IFRAME_BASE_HEIGHT}px`,
+                  transform: `scale(${scale})`,
+                }}
+              />
             </div>
+          </div>
+        ) : showAutoThumb ? (
+          <div className="relative w-full h-full flex items-center justify-center p-1.5 bg-slate-50 dark:bg-[#090E19]">
+            {thumbStatus !== 'loaded' && (
+              <div className="absolute inset-0">
+                <LoginUiMockup system={system} companyName={companyName} />
+              </div>
+            )}
             <img
               key={thumbnailUrl}
               src={thumbnailUrl}
@@ -309,7 +325,7 @@ export function SystemPreview({
               referrerPolicy="no-referrer"
               onLoad={() => setThumbStatus('loaded')}
               onError={() => setThumbStatus('error')}
-              className={`absolute inset-0 w-full h-full object-cover object-top transition-all duration-500 ease-settle group-hover:scale-[1.03] ${
+              className={`w-full h-full object-contain object-center rounded-md transition-all duration-500 ease-settle group-hover:scale-[1.015] ${
                 thumbStatus === 'loaded' ? 'opacity-100' : 'opacity-0'
               }`}
             />
@@ -319,18 +335,12 @@ export function SystemPreview({
                 <span>Carregando prévia</span>
               </div>
             )}
-          </>
+          </div>
         ) : (
-          <div className="w-full h-full transition-transform duration-300 ease-settle group-hover:scale-[1.02]">
+          <div className="w-full h-full transition-transform duration-300 ease-settle group-hover:scale-[1.015]">
             <LoginUiMockup system={system} companyName={companyName} />
           </div>
         )}
-
-        {/* Measured subtle scrim on hover */}
-        <div
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#070A10]/45 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200"
-          aria-hidden="true"
-        />
       </div>
     </div>
   );

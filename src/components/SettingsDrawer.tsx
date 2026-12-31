@@ -422,6 +422,23 @@ export function SettingsDrawer({
 
                           <label className="block space-y-1.5">
                             <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                              Link da miniatura (opcional)
+                            </span>
+                            <input
+                              type="url"
+                              value={sys.previewUrl || ''}
+                              onChange={(e) =>
+                                updateSystem(sys.id, {
+                                  previewUrl: e.target.value,
+                                })
+                              }
+                              placeholder="Ex.: https://barber.ftrtecnologia.com.br/barbeiro"
+                              className="w-full px-3 py-2 rounded-lg font-mono text-xs bg-white dark:bg-[#090D16] border border-slate-300 dark:border-white/15 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                            />
+                          </label>
+
+                          <label className="block space-y-1.5">
+                            <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
                               Descrição curta
                             </span>
                             <textarea

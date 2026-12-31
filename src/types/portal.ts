@@ -12,6 +12,7 @@ export interface ProductSystem {
   segment: string;
   description: string;
   url: string;
+  previewUrl?: string;
   previewMode: PreviewMode;
   mockupVariant: MockupVariant;
   customImageUrl?: string;

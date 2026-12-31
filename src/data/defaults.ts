@@ -145,6 +145,8 @@ export function loadPortalConfig(): PortalConfig {
             segment: typeof item.segment === 'string' ? item.segment : 'Sistema',
             description: typeof item.description === 'string' ? item.description : '',
             url: typeof item.url === 'string' ? item.url : '',
+            previewUrl:
+              typeof item.previewUrl === 'string' ? item.previewUrl : undefined,
             previewMode:
               item.previewMode === 'iframe' ||
               item.previewMode === 'upload' ||

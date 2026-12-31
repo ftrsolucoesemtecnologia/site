@@ -251,20 +251,16 @@ export default function App() {
         <section
           id="solucoes"
           className={`max-w-[1440px] w-full mx-auto px-6 py-4 sm:py-5 flex flex-col ${
-            fitSingleViewport ? 'flex-1 min-h-0' : 'py-8 sm:py-10'
+            fitSingleViewport ? 'flex-1 min-h-0 justify-center' : 'py-8 sm:py-10'
           }`}
         >
-          <div className="flex items-baseline justify-between gap-4 mb-3.5 shrink-0">
+          <div className="flex items-baseline justify-between gap-4 mb-4 shrink-0">
             <h2 className="font-display text-xl sm:text-2xl font-medium tracking-tight text-slate-900 dark:text-white">
               Nossas <strong className="font-extrabold">Soluções</strong>
             </h2>
           </div>
 
-          <div
-            className={`grid gap-5 ${gridColumnsClass} ${
-              fitSingleViewport ? 'flex-1 min-h-0' : ''
-            }`}
-          >
+          <div className={`grid gap-6 items-stretch ${gridColumnsClass}`}>
             {orderedSystems.map((system, idx) => (
               <ProductCard
                 key={system.id}

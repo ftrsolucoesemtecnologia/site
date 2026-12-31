@@ -29,8 +29,8 @@ export function ProductCard({
         onClick={() => onPreview(system.id)}
         className="flex flex-col flex-1 min-h-0 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#3B82F6]"
       >
-        <div className={`relative w-full overflow-hidden ${compact ? 'flex-1 min-h-[140px]' : ''}`}>
-          <SystemPreview system={system} companyName={companyName} fill={compact} />
+        <div className="relative w-full overflow-hidden shrink-0">
+          <SystemPreview system={system} companyName={companyName} />
         </div>
 
         <div className={`flex flex-col shrink-0 ${compact ? 'px-5 py-3.5 gap-2' : 'p-6 gap-3'}`}>
