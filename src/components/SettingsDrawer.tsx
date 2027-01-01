@@ -4,8 +4,10 @@ import {
   ArrowUp,
   ChevronDown,
   ChevronUp,
+  CloudUpload,
   Download,
   ImagePlus,
+  Loader2,
   Lock,
   Mail,
   MessageCircle,
@@ -49,6 +51,10 @@ interface SettingsDrawerProps {
   onResetDefaults: () => void;
   onImportConfig: (imported: PortalConfig) => void;
   onLockAdmin: () => void;
+  onPublishCloud: () => Promise<void>;
+  onDeleteCloudRequest?: (id: string) => void;
+  cloudPublishing: boolean;
+  cloudMessage: { type: 'success' | 'error'; text: string } | null;
 }
 
 const PREVIEW_MODE_OPTIONS: { value: PreviewMode; label: string }[] = [
@@ -86,6 +92,10 @@ export function SettingsDrawer({
   onResetDefaults,
   onImportConfig,
   onLockAdmin,
+  onPublishCloud,
+  onDeleteCloudRequest,
+  cloudPublishing,
+  cloudMessage,
 }: SettingsDrawerProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
   const [expandedId, setExpandedId] = useState<string | null>(initialSystemId);
@@ -296,16 +306,18 @@ export function SettingsDrawer({
         </div>
 
         {/* Inline Feedback */}
-        {(storageError || statusMessage) && (
+        {(storageError || cloudMessage || statusMessage) && (
           <div className="px-6 pt-3 shrink-0">
             <div
               className={`px-3.5 py-2.5 rounded-lg text-xs font-medium border ${
-                storageError
+                storageError || cloudMessage?.type === 'error'
                   ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-200'
-                  : 'bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800/60 text-blue-700 dark:text-blue-200'
+                  : cloudMessage?.type === 'success'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-200'
+                    : 'bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800/60 text-blue-700 dark:text-blue-200'
               }`}
             >
-              {storageError || statusMessage}
+              {storageError || cloudMessage?.text || statusMessage}
             </div>
           </div>
         )}
@@ -852,26 +864,39 @@ export function SettingsDrawer({
                           )}
                         </div>
 
-                        <div className="flex items-center gap-2 pt-1">
-                          {phoneDigits && (
-                            <a
-                              href={`https://wa.me/${phoneDigits}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"
+                        <div className="flex items-center justify-between gap-2 pt-1">
+                          <div className="flex items-center gap-2">
+                            {phoneDigits && (
+                              <a
+                                href={`https://wa.me/${phoneDigits}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"
+                              >
+                                <MessageCircle className="w-3 h-3" aria-hidden="true" />
+                                <span>WhatsApp</span>
+                              </a>
+                            )}
+                            {req.email && (
+                              <a
+                                href={`mailto:${req.email}`}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-slate-300 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10"
+                              >
+                                <Mail className="w-3 h-3" aria-hidden="true" />
+                                <span>E-mail</span>
+                              </a>
+                            )}
+                          </div>
+
+                          {onDeleteCloudRequest && (
+                            <button
+                              type="button"
+                              onClick={() => onDeleteCloudRequest(req.id)}
+                              aria-label="Excluir pedido"
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer transition-colors"
                             >
-                              <MessageCircle className="w-3 h-3" aria-hidden="true" />
-                              <span>WhatsApp</span>
-                            </a>
-                          )}
-                          {req.email && (
-                            <a
-                              href={`mailto:${req.email}`}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-slate-300 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10"
-                            >
-                              <Mail className="w-3 h-3" aria-hidden="true" />
-                              <span>E-mail</span>
-                            </a>
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
                           )}
                         </div>
                       </div>
@@ -1018,26 +1043,42 @@ export function SettingsDrawer({
         </div>
 
         {/* Drawer Footer */}
-        <div className="px-6 py-4 border-t border-slate-200 dark:border-white/[0.08] flex items-center justify-between gap-3 shrink-0 bg-slate-50/70 dark:bg-[#090D16]">
+        <div className="px-6 py-4 border-t border-slate-200 dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2.5 shrink-0 bg-slate-50/70 dark:bg-[#090D16]">
           <button
             type="button"
             onClick={() => {
               onClose();
               onLockAdmin();
             }}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer transition-colors whitespace-nowrap"
           >
-            <Lock className="w-4 h-4" aria-hidden="true" />
+            <Lock className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Bloquear</span>
           </button>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-5 py-2.5 rounded-lg text-sm font-semibold bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90 cursor-pointer transition-opacity whitespace-nowrap"
-          >
-            Concluir
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={cloudPublishing}
+              onClick={() => void onPublishCloud()}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-semibold bg-[#2563EB] hover:bg-[#1D4ED8] text-white cursor-pointer disabled:opacity-65 transition-colors whitespace-nowrap"
+            >
+              {cloudPublishing ? (
+                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <CloudUpload className="w-4 h-4" aria-hidden="true" />
+              )}
+              <span>{cloudPublishing ? 'Publicando...' : 'Salvar em todos os dispositivos'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2.5 rounded-lg text-xs font-semibold bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90 cursor-pointer transition-opacity whitespace-nowrap"
+            >
+              Fechar
+            </button>
+          </div>
         </div>
       </div>
     </div>

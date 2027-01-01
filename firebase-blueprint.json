@@ -1,17 +1,10 @@
 {
   "entities": {
-    "PortalSettings": {
-      "title": "PortalSettings",
-      "description": "Configuração principal do painel da FTR Tecnologia.",
+    "PublicPortalSettings": {
+      "title": "PublicPortalSettings",
+      "description": "Configuração pública do painel FTR Tecnologia exibida em todos os dispositivos.",
       "type": "object",
       "properties": {
-        "ownerId": {
-          "type": "string",
-          "description": "UID do usuário autorizado proprietário do painel.",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
         "companyName": {
           "type": "string",
           "description": "Nome principal exibido no topo do painel.",
@@ -23,11 +16,6 @@
           "description": "Subtítulo exibido logo abaixo do nome da empresa.",
           "maxLength": 160
         },
-        "presentationLead": {
-          "type": "string",
-          "description": "Texto opcional de apresentação.",
-          "maxLength": 300
-        },
         "logoSize": {
           "type": "string",
           "description": "Escala de exibição da logomarca no topo.",
@@ -38,10 +26,19 @@
           "description": "Tema visual do painel.",
           "enum": ["dark", "light"]
         },
-        "createdAt": {
+        "contactEmail": {
           "type": "string",
-          "format": "date-time",
-          "description": "Data de criação definida pelo servidor."
+          "description": "E-mail para recebimento de solicitações de demonstração.",
+          "maxLength": 160
+        },
+        "contactWhatsapp": {
+          "type": "string",
+          "description": "Número do WhatsApp para recebimento de demonstrações.",
+          "maxLength": 32
+        },
+        "hasLogoAsset": {
+          "type": "boolean",
+          "description": "Indica se existe uma logomarca publicada na subcoleção assets."
         },
         "updatedAt": {
           "type": "string",
@@ -50,84 +47,68 @@
         }
       },
       "required": [
-        "ownerId",
         "companyName",
         "tagline",
-        "presentationLead",
         "logoSize",
         "theme",
-        "createdAt",
+        "contactEmail",
+        "contactWhatsapp",
+        "hasLogoAsset",
         "updatedAt"
       ]
     },
-    "ProductSystem": {
-      "title": "ProductSystem",
-      "description": "Sistema ou solução exibida no painel de apresentação.",
+    "PublicProductSystem": {
+      "title": "PublicProductSystem",
+      "description": "Sistema exibido nos cards públicos do painel.",
       "type": "object",
       "properties": {
-        "ownerId": {
-          "type": "string",
-          "description": "UID do usuário autorizado proprietário do registro.",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
         "name": {
           "type": "string",
-          "description": "Nome do produto ou sistema.",
           "minLength": 1,
           "maxLength": 120
         },
         "segment": {
           "type": "string",
-          "description": "Segmento ou área de atuação do sistema.",
           "maxLength": 100
         },
         "description": {
           "type": "string",
-          "description": "Descrição curta exibida no card.",
           "maxLength": 320
         },
         "url": {
           "type": "string",
-          "description": "Endereço da tela de login do sistema.",
+          "maxLength": 500
+        },
+        "previewUrl": {
+          "type": "string",
           "maxLength": 500
         },
         "previewMode": {
           "type": "string",
-          "description": "Modo de exibição da miniatura de login.",
           "enum": ["auto", "iframe", "upload", "mockup"]
         },
         "mockupVariant": {
           "type": "string",
-          "description": "Estilo visual reserva da miniatura de login.",
           "enum": ["split-dark", "slate-grid", "clean-light"]
         },
         "isPinned": {
-          "type": "boolean",
-          "description": "Indica se o sistema é um dos produtos principais fixos."
+          "type": "boolean"
         },
         "sortOrder": {
-          "type": "number",
-          "description": "Ordem de exibição do card no painel."
+          "type": "number"
         },
         "previewSeed": {
-          "type": "number",
-          "description": "Semente opcional para atualização da miniatura automática."
+          "type": "number"
         },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Data de criação definida pelo servidor."
+        "hasCustomImage": {
+          "type": "boolean"
         },
         "updatedAt": {
           "type": "string",
-          "format": "date-time",
-          "description": "Data da última atualização definida pelo servidor."
+          "format": "date-time"
         }
       },
       "required": [
-        "ownerId",
         "name",
         "segment",
         "description",
@@ -136,19 +117,95 @@
         "mockupVariant",
         "isPinned",
         "sortOrder",
-        "createdAt",
+        "hasCustomImage",
         "updatedAt"
+      ]
+    },
+    "PortalAsset": {
+      "title": "PortalAsset",
+      "description": "Imagem comprimida (logomarca ou print da tela de login) compartilhada entre dispositivos.",
+      "type": "object",
+      "properties": {
+        "dataUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 450000
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["dataUrl", "updatedAt"]
+    },
+    "DemoRequest": {
+      "title": "DemoRequest",
+      "description": "Solicitação de demonstração enviada por visitante pelo site.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "company": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "systemInterest": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "preferredTime": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "name",
+        "company",
+        "phone",
+        "email",
+        "systemInterest",
+        "preferredTime",
+        "notes",
+        "createdAt"
       ]
     }
   },
   "firestore": {
-    "/portals/{portalId}": {
-      "schema": { "$ref": "#/entities/PortalSettings" },
-      "description": "Documento principal de configurações do painel FTR Tecnologia."
+    "/publicPortal/{portalId}": {
+      "schema": { "$ref": "#/entities/PublicPortalSettings" },
+      "description": "Configuração pública lida em todos os dispositivos e gravada somente pela conta autorizada."
     },
-    "/portals/{portalId}/systems/{systemId}": {
-      "schema": { "$ref": "#/entities/ProductSystem" },
-      "description": "Subcoleção com os sistemas exibidos nos cards do painel."
+    "/publicPortal/{portalId}/systems/{systemId}": {
+      "schema": { "$ref": "#/entities/PublicProductSystem" },
+      "description": "Sistemas exibidos nos cards do site em todos os dispositivos."
+    },
+    "/publicPortal/{portalId}/assets/{assetId}": {
+      "schema": { "$ref": "#/entities/PortalAsset" },
+      "description": "Logomarca e capturas comprimidas compartilhadas entre dispositivos."
+    },
+    "/demoRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/DemoRequest" },
+      "description": "Solicitações de demonstração enviadas pelos clientes (leitura restrita ao administrador)."
     }
   }
 }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { signInWithPopup, signOut } from 'firebase/auth';
 import { Calendar, Lock, Settings } from 'lucide-react';
 import { DemoRequest, PortalConfig, ProductSystem, SettingsTab } from './types/portal';
 import {
@@ -6,6 +7,19 @@ import {
   loadPortalConfig,
   savePortalConfig,
 } from './data/defaults';
+import {
+  AUTHORIZED_EMAIL,
+  auth,
+  googleProvider,
+  isAuthorizedUserEmail,
+} from './lib/firebase';
+import {
+  deleteRemoteDemoRequest,
+  loadPublicPortal,
+  loadRemoteDemoRequests,
+  publishPublicPortal,
+  submitPublicDemoRequest,
+} from './lib/portalService';
 import { BrandMark } from './components/BrandMark';
 import { ProductCard } from './components/ProductCard';
 import { PreviewModal } from './components/PreviewModal';
@@ -29,6 +43,35 @@ export default function App() {
     undefined
   );
   const [backdropFailed, setBackdropFailed] = useState(false);
+  const [cloudPublishing, setCloudPublishing] = useState(false);
+  const [cloudMessage, setCloudMessage] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
+  // Load published configuration from Firestore on every device (PC, tablet, phone) without login
+  useEffect(() => {
+    let cancelled = false;
+    const syncFromCloud = async () => {
+      const remote = await loadPublicPortal();
+      if (cancelled || !remote) return;
+      setConfig((prev) => ({
+        ...prev,
+        companyName: remote.companyName || prev.companyName,
+        tagline: remote.tagline ?? prev.tagline,
+        logoSize: remote.logoSize || prev.logoSize,
+        theme: remote.theme || prev.theme,
+        contactEmail: remote.contactEmail || prev.contactEmail,
+        contactWhatsapp: remote.contactWhatsapp ?? prev.contactWhatsapp,
+        logoDataUrl: remote.logoDataUrl ?? prev.logoDataUrl,
+        systems: remote.systems.length > 0 ? remote.systems : prev.systems,
+      }));
+    };
+    void syncFromCloud();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Sync Tailwind dark mode class with config.theme
   useEffect(() => {
@@ -45,7 +88,7 @@ export default function App() {
     document.title = `${config.companyName} — ${config.tagline}`;
   }, [config.companyName, config.tagline]);
 
-  // Persist changes locally
+  // Persist changes locally as fast cache
   useEffect(() => {
     const result = savePortalConfig(config);
     setStorageError(result.ok ? null : result.error ?? null);
@@ -62,9 +105,74 @@ export default function App() {
     [config.systems, previewSystemId]
   );
 
+  const ensureAuthorizedCloudSession = async (): Promise<boolean> => {
+    const current = auth.currentUser;
+    if (current && isAuthorizedUserEmail(current.email, current.emailVerified)) {
+      return true;
+    }
+    const cred = await signInWithPopup(auth, googleProvider);
+    if (!isAuthorizedUserEmail(cred.user.email, cred.user.emailVerified)) {
+      await signOut(auth).catch(() => undefined);
+      setCloudMessage({
+        type: 'error',
+        text: `Para salvar na nuvem, use a conta ${AUTHORIZED_EMAIL}.`,
+      });
+      return false;
+    }
+    return true;
+  };
+
+  const handlePublishCloud = async () => {
+    setCloudMessage(null);
+    setCloudPublishing(true);
+    try {
+      const authorized = await ensureAuthorizedCloudSession();
+      if (!authorized) return;
+
+      await publishPublicPortal(config);
+      const remoteLeads = await loadRemoteDemoRequests().catch(() => null);
+      if (remoteLeads) {
+        setConfig((prev) => ({
+          ...prev,
+          demoRequests: remoteLeads,
+        }));
+      }
+      setCloudMessage({
+        type: 'success',
+        text: 'Salvo! Agora computador, tablet e celular exibirão tudo igual.',
+      });
+    } catch (error) {
+      const code =
+        typeof error === 'object' && error !== null && 'code' in error
+          ? String((error as { code: unknown }).code)
+          : '';
+      const text =
+        code === 'auth/popup-closed-by-user'
+          ? 'Confirmação cancelada.'
+          : code === 'auth/unauthorized-domain'
+            ? 'Adicione este domínio em Firebase Authentication → Authorized domains.'
+            : 'Não foi possível salvar na nuvem agora. Tente novamente.';
+      setCloudMessage({ type: 'error', text });
+    } finally {
+      setCloudPublishing(false);
+    }
+  };
+
+  const handleDeleteCloudRequest = async (id: string) => {
+    setConfig((prev) => ({
+      ...prev,
+      demoRequests: prev.demoRequests.filter((req) => req.id !== id),
+    }));
+    const current = auth.currentUser;
+    if (current && isAuthorizedUserEmail(current.email, current.emailVerified)) {
+      await deleteRemoteDemoRequest(id).catch(() => undefined);
+    }
+  };
+
   const handleOpenSettingsClick = (tab: SettingsTab = 'systems') => {
     setSettingsTab(tab);
     setEditingSystemId(null);
+    setCloudMessage(null);
     if (adminUnlocked) {
       setSettingsOpen(true);
     } else {
@@ -76,6 +184,16 @@ export default function App() {
     setAdminUnlocked(true);
     setLoginModalOpen(false);
     setSettingsOpen(true);
+    const current = auth.currentUser;
+    if (current && isAuthorizedUserEmail(current.email, current.emailVerified)) {
+      void loadRemoteDemoRequests()
+        .then((leads) => {
+          if (leads.length > 0) {
+            setConfig((prev) => ({ ...prev, demoRequests: leads }));
+          }
+        })
+        .catch(() => undefined);
+    }
   };
 
   const handleLockAdmin = () => {
@@ -93,6 +211,7 @@ export default function App() {
       ...prev,
       demoRequests: [request, ...prev.demoRequests].slice(0, 100),
     }));
+    void submitPublicDemoRequest(request);
   };
 
   const addNewSystem = (): string => {
@@ -180,7 +299,7 @@ export default function App() {
         </div>
       </header>
 
-      {/* Main Content — Engineered to fit in one full desktop viewport with zero scrollbar */}
+      {/* Main Content */}
       <main
         className={`flex-1 flex flex-col min-h-0 ${
           fitSingleViewport ? 'lg:overflow-hidden' : ''
@@ -341,6 +460,10 @@ export default function App() {
         }
         onImportConfig={(imported) => setConfig(imported)}
         onLockAdmin={handleLockAdmin}
+        onPublishCloud={handlePublishCloud}
+        onDeleteCloudRequest={(id) => void handleDeleteCloudRequest(id)}
+        cloudPublishing={cloudPublishing}
+        cloudMessage={cloudMessage}
       />
     </div>
   );

@@ -34,48 +34,44 @@ service cloud.firestore {
         && request.auth.token.email.lower() == 'ftrsolucoesemtecnologia@gmail.com';
     }
 
-    function isValidPortalSettings(data) {
+    function isValidPublicPortalSettings(data) {
       return data.keys().hasAll([
-          'ownerId',
           'companyName',
           'tagline',
-          'presentationLead',
           'logoSize',
           'theme',
-          'createdAt',
+          'contactEmail',
+          'contactWhatsapp',
+          'hasLogoAsset',
           'updatedAt'
         ])
         && data.keys().hasOnly([
-          'ownerId',
           'companyName',
           'tagline',
-          'presentationLead',
           'logoSize',
           'theme',
-          'createdAt',
+          'contactEmail',
+          'contactWhatsapp',
+          'hasLogoAsset',
           'updatedAt'
         ])
-        && data.ownerId is string
-        && data.ownerId == request.auth.uid
-        && data.ownerId.size() >= 1
-        && data.ownerId.size() <= 128
-        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
         && data.companyName is string
         && data.companyName.size() >= 1
         && data.companyName.size() <= 120
         && data.tagline is string
         && data.tagline.size() <= 160
-        && data.presentationLead is string
-        && data.presentationLead.size() <= 300
         && data.logoSize in ['compact', 'medium', 'large', 'xlarge']
         && data.theme in ['dark', 'light']
-        && data.createdAt is timestamp
+        && data.contactEmail is string
+        && data.contactEmail.size() <= 160
+        && data.contactWhatsapp is string
+        && data.contactWhatsapp.size() <= 32
+        && data.hasLogoAsset is bool
         && data.updatedAt is timestamp;
     }
 
-    function isValidProductSystem(data) {
+    function isValidPublicProductSystem(data) {
       return data.keys().hasAll([
-          'ownerId',
           'name',
           'segment',
           'description',
@@ -84,28 +80,23 @@ service cloud.firestore {
           'mockupVariant',
           'isPinned',
           'sortOrder',
-          'createdAt',
+          'hasCustomImage',
           'updatedAt'
         ])
         && data.keys().hasOnly([
-          'ownerId',
           'name',
           'segment',
           'description',
           'url',
+          'previewUrl',
           'previewMode',
           'mockupVariant',
           'isPinned',
           'sortOrder',
           'previewSeed',
-          'createdAt',
+          'hasCustomImage',
           'updatedAt'
         ])
-        && data.ownerId is string
-        && data.ownerId == request.auth.uid
-        && data.ownerId.size() >= 1
-        && data.ownerId.size() <= 128
-        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
         && data.name is string
         && data.name.size() >= 1
         && data.name.size() <= 120
@@ -115,6 +106,7 @@ service cloud.firestore {
         && data.description.size() <= 320
         && data.url is string
         && data.url.size() <= 500
+        && (!('previewUrl' in data) || (data.previewUrl is string && data.previewUrl.size() <= 500))
         && data.previewMode in ['auto', 'iframe', 'upload', 'mockup']
         && data.mockupVariant in ['split-dark', 'slate-grid', 'clean-light']
         && data.isPinned is bool
@@ -122,96 +114,166 @@ service cloud.firestore {
         && data.sortOrder >= 0
         && data.sortOrder <= 1000
         && (!('previewSeed' in data) || (data.previewSeed is number && data.previewSeed >= 0))
-        && data.createdAt is timestamp
+        && data.hasCustomImage is bool
         && data.updatedAt is timestamp;
     }
 
-    function isPortalOwner(portalId) {
-      return exists(/databases/$(database)/documents/portals/$(portalId))
-        && get(/databases/$(database)/documents/portals/$(portalId)).data.ownerId == request.auth.uid;
+    function isValidPortalAsset(data) {
+      return data.keys().hasAll(['dataUrl', 'updatedAt'])
+        && data.keys().hasOnly(['dataUrl', 'updatedAt'])
+        && data.dataUrl is string
+        && data.dataUrl.size() >= 1
+        && data.dataUrl.size() <= 450000
+        && data.dataUrl.matches('^data:image/(png|jpeg|jpg|webp|svg\\+xml);base64,.*')
+        && data.updatedAt is timestamp;
     }
 
-    match /portals/{portalId} {
-      allow get: if isAuthorizedOwner()
-        && isValidId(portalId)
-        && (resource == null || existing().ownerId == request.auth.uid);
+    function isValidDemoRequest(data) {
+      return data.keys().hasAll([
+          'name',
+          'company',
+          'phone',
+          'email',
+          'systemInterest',
+          'preferredTime',
+          'notes',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'name',
+          'company',
+          'phone',
+          'email',
+          'systemInterest',
+          'preferredTime',
+          'notes',
+          'createdAt'
+        ])
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 120
+        && data.company is string
+        && data.company.size() <= 120
+        && data.phone is string
+        && data.phone.size() >= 1
+        && data.phone.size() <= 40
+        && data.email is string
+        && data.email.size() <= 160
+        && data.systemInterest is string
+        && data.systemInterest.size() <= 120
+        && data.preferredTime is string
+        && data.preferredTime.size() <= 80
+        && data.notes is string
+        && data.notes.size() <= 600
+        && data.createdAt is timestamp;
+    }
 
-      allow list: if isAuthorizedOwner()
-        && existing().ownerId == request.auth.uid;
+    // Public showcase portal: readable on every device, writable strictly by verified owner
+    match /publicPortal/{portalId} {
+      allow get: if isValidId(portalId) && portalId == 'main';
+      allow list: if false;
 
       allow create: if isAuthorizedOwner()
         && isValidId(portalId)
-        && isValidPortalSettings(incoming())
-        && incoming().createdAt == request.time
+        && portalId == 'main'
+        && isValidPublicPortalSettings(incoming())
         && incoming().updatedAt == request.time;
 
       allow update: if isAuthorizedOwner()
         && isValidId(portalId)
-        && isValidPortalSettings(incoming())
-        && existing().ownerId == request.auth.uid
-        && incoming().ownerId == existing().ownerId
-        && incoming().createdAt == existing().createdAt
+        && portalId == 'main'
+        && isValidPublicPortalSettings(incoming())
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'companyName',
           'tagline',
-          'presentationLead',
           'logoSize',
           'theme',
+          'contactEmail',
+          'contactWhatsapp',
+          'hasLogoAsset',
           'updatedAt'
         ]);
 
       allow delete: if isAuthorizedOwner()
         && isValidId(portalId)
-        && existing().ownerId == request.auth.uid;
+        && portalId == 'main';
 
       match /systems/{systemId} {
-        allow get: if isAuthorizedOwner()
-          && isValidId(portalId)
-          && isValidId(systemId)
-          && (resource == null || existing().ownerId == request.auth.uid)
-          && isPortalOwner(portalId);
+        allow get: if isValidId(portalId)
+          && portalId == 'main'
+          && isValidId(systemId);
 
-        allow list: if isAuthorizedOwner()
-          && existing().ownerId == request.auth.uid
-          && isPortalOwner(portalId);
+        allow list: if isValidId(portalId)
+          && portalId == 'main'
+          && resource.data.sortOrder >= 0;
 
         allow create: if isAuthorizedOwner()
           && isValidId(portalId)
+          && portalId == 'main'
           && isValidId(systemId)
-          && isValidProductSystem(incoming())
-          && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time
-          && isPortalOwner(portalId);
+          && isValidPublicProductSystem(incoming())
+          && incoming().updatedAt == request.time;
 
         allow update: if isAuthorizedOwner()
           && isValidId(portalId)
+          && portalId == 'main'
           && isValidId(systemId)
-          && isValidProductSystem(incoming())
-          && existing().ownerId == request.auth.uid
-          && incoming().ownerId == existing().ownerId
-          && incoming().createdAt == existing().createdAt
+          && isValidPublicProductSystem(incoming())
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'name',
             'segment',
             'description',
             'url',
+            'previewUrl',
             'previewMode',
             'mockupVariant',
             'isPinned',
             'sortOrder',
             'previewSeed',
+            'hasCustomImage',
             'updatedAt'
-          ])
-          && isPortalOwner(portalId);
+          ]);
 
         allow delete: if isAuthorizedOwner()
           && isValidId(portalId)
-          && isValidId(systemId)
-          && existing().ownerId == request.auth.uid
-          && isPortalOwner(portalId);
+          && portalId == 'main'
+          && isValidId(systemId);
       }
+
+      match /assets/{assetId} {
+        allow get: if isValidId(portalId)
+          && portalId == 'main'
+          && isValidId(assetId);
+
+        allow list: if false;
+
+        allow create, update: if isAuthorizedOwner()
+          && isValidId(portalId)
+          && portalId == 'main'
+          && isValidId(assetId)
+          && isValidPortalAsset(incoming())
+          && incoming().updatedAt == request.time;
+
+        allow delete: if isAuthorizedOwner()
+          && isValidId(portalId)
+          && portalId == 'main'
+          && isValidId(assetId);
+      }
+    }
+
+    // Demo requests submitted by visitors (public write-only; admin read/delete)
+    match /demoRequests/{requestId} {
+      allow get: if isAuthorizedOwner() && isValidId(requestId);
+      allow list: if isAuthorizedOwner() && resource.data.name is string;
+
+      allow create: if isValidId(requestId)
+        && isValidDemoRequest(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isAuthorizedOwner() && isValidId(requestId);
     }
   }
 }
